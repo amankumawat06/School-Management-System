@@ -178,3 +178,164 @@ export const getAllTeachers = async (req, res) => {
     });
   }
 };
+
+export const updateTeacherById = async (req, res) => {
+  try {
+    const { teacherId } = req.params;
+    const { classes, subjects, qualification, gender, joiningDate } =
+      req.body || {};
+
+    if (!teacherId) {
+      return res.status(400).json({
+        message: "Teacher Id is required!",
+      });
+    }
+
+    if (!mongoose.isObjectIdOrHexString(teacherId)) {
+      return res.status(400).json({
+        message: "Invalid teacher Id!",
+      });
+    }
+
+    const existingTeacher = await Teacher.findById(teacherId);
+
+    if (!existingTeacher) {
+      return res.status(404).json({
+        message: "Teacher not found!",
+      });
+    }
+
+    let updatedData = {};
+
+    if (classes !== undefined) {
+      // updatedData.classes = [...existingTeacher.classes, ...classes]; // this technique is correct but it allows duplicate values
+      // better way -
+      // $addToSet - existing array mein new values add karta hai aur duplicate values ko skip karta hai
+      // $each - new array ki har value ko individually $addToSet ke through process karwata hai
+      updatedData.$addToSet = {
+        classes: { $each: classes },
+      };
+    }
+    if (subjects !== undefined) {
+      updatedData.$addToSet = {
+        subjects: { $each: subjects },
+      };
+    }
+    if (qualification !== undefined) updatedData.qualification = qualification;
+    if (gender !== undefined) updatedData.gender = gender;
+    if (joiningDate !== undefined) updatedData.joiningDate = joiningDate;
+
+    if (Object.keys(updatedData).length === 0) {
+      return res.status(200).json({
+        message: "No data provided for update!",
+      });
+    }
+
+    // duplicacy check
+    // const teacherExists = await Teacher.findOne({
+    //   _id: { $ne: teacherId },
+    //   classes: classes ?? existingTeacher.classes,
+    //   subjects: subjects ?? existingTeacher.subjects,
+    // });
+
+    // if (teacherExists) {
+    //   return res.status(409).json({
+    //     message: `Teacher alreday exists for Class ${updatedData.classes}and subjects ${updatedData.subjects}!`,
+    //   });
+    // }
+
+    const updatedTeacher = await Teacher.findByIdAndUpdate(
+      teacherId,
+      updatedData,
+      { new: true, runValidators: true },
+    );
+
+    return res.status(200).json({
+      message: "Teacher updated successfully!",
+      updatedTeacher,
+    });
+  } catch (err) {
+    return res.status(500).json({
+      message: "Failed to update Teacher!",
+      error: err.message,
+    });
+  }
+};
+
+export const deleteTeacherById = async (req, res) => {
+  try {
+    const { teacherId } = req.params;
+    const { confirmation } = req.query;
+
+    if (!teacherId) {
+      return res.status(400).json({
+        message: "Teacher Id is required!",
+      });
+    }
+    if (!mongoose.isObjectIdOrHexString(teacherId)) {
+      return res.status(400).json({
+        message: "Invalid teacher Id!",
+      });
+    }
+
+    if (!confirmation) {
+      return res.status(400).json({
+        message: "confirmation is required!",
+      });
+    }
+
+    if (confirmation !== "true") {
+      return res.status(400).json({
+        message: "Invalid confirmation code!",
+      });
+    }
+
+    const deletedTeacher = await Teacher.findByIdAndDelete(teacherId);
+
+    if (!deletedTeacher) {
+      return res.status(404).json({
+        message: "Teacher not found!",
+      });
+    }
+
+    return res.status(200).json({
+      message: "Teacher deleted successfully!",
+      deletedTeacher,
+    });
+  } catch (err) {
+    return res.status(500).json({
+      message: "Failed to delete Teacher!",
+      error: err.message,
+    });
+  }
+};
+
+export const deleteAllTeachers = async (req, res) => {
+  try {
+    const { confirmation } = req.query;
+
+    if (!confirmation) {
+      return res.status(400).json({
+        message: "confirmation is required!",
+      });
+    }
+
+    if (confirmation !== "true") {
+      return res.status(400).json({
+        message: "Invalid confirmation code!",
+      });
+    }
+
+    const deletedTeachers = await Teacher.deleteMany({});
+
+    return res.status(200).json({
+      message: "All teachers deleted successfully!",
+      deletedCount: deletedTeachers.deletedCount,
+    });
+  } catch (err) {
+    return res.status(500).json({
+      message: "Failed to delete all teachers!",
+      error: err.message,
+    });
+  }
+};

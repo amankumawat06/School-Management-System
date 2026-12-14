@@ -45,7 +45,7 @@ export const createStudent = async (req, res) => {
     console.log(err);
     return res.status(500).json({
       message: "Failed to create user!",
-      error: err.messsage,
+      error: err.message,
     });
   }
 };
@@ -73,12 +73,12 @@ export const getStudentById = async (req, res) => {
     if (!student) {
       return res.status(404).json({
         message: "student not found!",
-        studetDetails: {},
+        studentDetails: {},
       });
     }
 
     return res.status(200).json({
-      message: "Student deatils reterived",
+      message: "Student details retrieved",
       studentDetails: student,
     });
   } catch (err) {
@@ -109,6 +109,154 @@ export const getAllStudents = async (req, res) => {
   } catch (err) {
     return res.status(500).json({
       message: "Failed to get students!",
+      error: err.message,
+    });
+  }
+};
+
+export const updateStudentById = async (req, res) => {
+  try {
+    const { studentId } = req.params;
+    const { classId, rollNo, gender, guardiansDetails } = req.body || {};
+
+    if (!studentId) {
+      return res.status(400).json({
+        message: "Student Id is required!",
+      });
+    }
+
+    if (!mongoose.isObjectIdOrHexString(studentId)) {
+      return res.status(400).json({
+        message: "Invalid student Id!",
+      });
+    }
+
+    const existingStudent = await Student.findById(studentId);
+
+    if (!existingStudent) {
+      return res.status(404).json({
+        message: "Student not found!",
+      });
+    }
+
+    let updatedData = {};
+
+    if (classId !== undefined) updatedData.classId = classId;
+    if (rollNo !== undefined) updatedData.rollNo = rollNo;
+    if (gender !== undefined) updatedData.gender = gender;
+    if (guardiansDetails !== undefined)
+      updatedData.guardiansDetails = guardiansDetails;
+
+    if (Object.keys(updatedData).length === 0) {
+      return res.status(200).json({
+        message: "No data provided for update!",
+      });
+    }
+
+    // duplicacy check
+    const studentExists = await Student.findOne({
+      _id: { $ne: studentId },
+      classId: classId ?? existingStudent.classId,
+      rollNo: rollNo ?? existingStudent.rollNo,
+    });
+
+    if (studentExists) {
+      return res.status(409).json({
+        message: "Student with this class and roll number already exists!",
+      });
+    }
+
+    const updatedStudent = await Student.findByIdAndUpdate(
+      studentId,
+      { $set: updatedData },
+      { new: true, runValidators: true },
+    );
+
+    return res.status(200).json({
+      message: "Student updated successfully!",
+      student: updatedStudent,
+    });
+  } catch (err) {
+    return res.status(500).json({
+      message: "Failed to update student!",
+      error: err.message,
+    });
+  }
+};
+
+export const deleteStudentById = async (req, res) => {
+  try {
+    const { studentId } = req.params;
+    const { confirmation } = req.query;
+
+    if (!studentId) {
+      return res.status(400).json({
+        message: "Student Id is required!",
+      });
+    }
+    if (!mongoose.isObjectIdOrHexString(studentId)) {
+      return res.status(400).json({
+        message: "Invalid student Id!",
+      });
+    }
+
+    if (!confirmation) {
+      return res.status(400).json({
+        message: "confirmation is required!",
+      });
+    }
+
+    if (confirmation !== "true") {
+      return res.status(400).json({
+        message: "Invalid confirmation code!",
+      });
+    }
+
+    const deletedStudent = await Student.findByIdAndDelete(studentId);
+
+    if (!deletedStudent) {
+      return res.status(404).json({
+        message: "Student not found!",
+      });
+    }
+
+    return res.status(200).json({
+      message: "Student deleted successfully!",
+      deletedStudent,
+    });
+  } catch (err) {
+    return res.status(500).json({
+      message: "Failed to delete student!",
+      error: err.message,
+    });
+  }
+};
+
+export const deleteAllStudents = async (req, res) => {
+  try {
+    const { confirmation } = req.query;
+
+    if (!confirmation) {
+      return res.status(400).json({
+        message: "confirmation is required!",
+      });
+    }
+
+    if (confirmation !== "true") {
+      return res.status(400).json({
+        message: "Invalid confirmation code!",
+      });
+    }
+
+    const deletedStudents = await Student.deleteMany({});
+
+    return res.status(200).json({
+      message: "All students deleted successfully!",
+      deletedCount: deletedStudents.deletedCount,
+    });
+  } catch (err) {
+    return res.status(500).json({
+      message: "Failed to delete all students!",
       error: err.message,
     });
   }
