@@ -207,17 +207,42 @@ export const updateTeacherById = async (req, res) => {
 
     let updatedData = {};
 
+    const isClassExists = await Class.find({
+      _id: { $in: classes ?? [] },
+    });
+
+    if (!isClassExists || isClassExists.length !== classes?.length) {
+      return res.status(400).json({
+        message:
+          "The entered class Id is not a valid class Id! please double check and try again!",
+      });
+    }
+
     if (classes !== undefined) {
       // updatedData.classes = [...existingTeacher.classes, ...classes]; // this technique is correct but it allows duplicate values
       // better way -
       // $addToSet - existing array mein new values add karta hai aur duplicate values ko skip karta hai
       // $each - new array ki har value ko individually $addToSet ke through process karwata hai
       updatedData.$addToSet = {
+        ...updatedData.$addToSet,
         classes: { $each: classes },
       };
     }
+
+    const isSubjectExists = await Class.find({
+      _id: { $in: subjects ?? [] },
+    });
+
+    if (!isSubjectExists || isSubjectExists.length !== subjects?.length) {
+      return res.status(400).json({
+        message:
+          "The entered subject Id is not a valid subject Id! please double check and try again!",
+      });
+    }
+
     if (subjects !== undefined) {
       updatedData.$addToSet = {
+        ...updatedData.$addToSet,
         subjects: { $each: subjects },
       };
     }
@@ -335,6 +360,35 @@ export const deleteAllTeachers = async (req, res) => {
   } catch (err) {
     return res.status(500).json({
       message: "Failed to delete all teachers!",
+      error: err.message,
+    });
+  }
+};
+
+export const getMyDetails = async (req, res) => {
+  try {
+    const teacherId = req.user?.id;
+
+    const teacher = await Teacher.findOne({ teacherId: teacherId })
+      .populate("teacherId")
+      .populate("classes")
+      .populate("subjects");
+    // .populate("classId", "className section academicYear classTeacher")
+    // .populate("studentId", "name phone email role isActive");
+
+    if (!teacher) {
+      return res.status(401).json({
+        message: "Teacher does not exist!",
+      });
+    }
+
+    return res.status(200).json({
+      message: "Teacher details reterived!",
+      teacher,
+    });
+  } catch (err) {
+    return res.status(500).json({
+      message: "Failed to get details!",
       error: err.message,
     });
   }

@@ -1,10 +1,12 @@
 import mongoose from "mongoose";
 import { Student } from "../models/studentModel.js";
+import { User } from "../models/userModel.js";
+import { Class } from "../models/classModel.js";
 
 export const createStudent = async (req, res) => {
   try {
     const { studentId, classId, rollNo, gender, guardiansDetails } = req.body;
-    const { name, relation, phone } = guardiansDetails;
+    // const { name, relation, phone } = guardiansDetails;
 
     if (!studentId || !classId || !rollNo || !gender || !guardiansDetails) {
       return res.status(400).json({
@@ -18,8 +20,39 @@ export const createStudent = async (req, res) => {
       });
     }
 
+    const studentIdExists = await User.findOne(
+      { _id: studentId },
+      { role: "student" },
+    );
+
+    if (!studentIdExists) {
+      return res.status(404).json({
+        message: "Student Id does not exists in the user model!",
+      });
+    }
+
+    if (!mongoose.isObjectIdOrHexString(studentId)) {
+      return res.status(400).json({
+        message: "Invalid student Id",
+      });
+    }
+
+    const classExists = await Class.findById(classId);
+
+    if (!classExists) {
+      return res.status(404).json({
+        message: "Class Id does not exists in the class model!",
+      });
+    }
+
+    if (!mongoose.isObjectIdOrHexString(classId)) {
+      return res.status(400).json({
+        message: "Invalid class Id",
+      });
+    }
+
     const existingStudent = await Student.findOne({
-      $or: [{ studentId }, { rollNo }],
+      $or: [{ studentId }, { classId, rollNo }],
     });
 
     if (existingStudent) {
@@ -42,7 +75,6 @@ export const createStudent = async (req, res) => {
       student: newStudent,
     });
   } catch (err) {
-    console.log(err);
     return res.status(500).json({
       message: "Failed to create user!",
       error: err.message,
@@ -257,6 +289,32 @@ export const deleteAllStudents = async (req, res) => {
   } catch (err) {
     return res.status(500).json({
       message: "Failed to delete all students!",
+      error: err.message,
+    });
+  }
+};
+
+export const getMyDetails = async (req, res) => {
+  try {
+    const studId = req.user?.id;
+
+    const student = await Student.findOne({ studentId: studId })
+      .populate("classId", "className section academicYear classTeacher")
+      .populate("studentId", "name phone email role isActive");
+
+    if (!student) {
+      return res.status(401).json({
+        message: "Student does not exist!",
+      });
+    }
+
+    return res.status(200).json({
+      message: "Student details reterived!",
+      student,
+    });
+  } catch (err) {
+    return res.status(500).json({
+      message: "Failed to get details!",
       error: err.message,
     });
   }

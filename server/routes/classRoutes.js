@@ -9,6 +9,10 @@ import {
   deleteAllClasses,
 } from "../controllers/classController.js";
 
+import { verifyToken } from "../middlewares/verifyToken.js";
+import { isAdmin } from "../middlewares/verifyRole.js";
+
+router.use(verifyToken, isAdmin);
 router.post("/create", createClass);
 router.get("/:classId/info", getClassById);
 router.get("/all-classes", getAllClasses);

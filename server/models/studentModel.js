@@ -41,4 +41,7 @@ const studentSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+studentSchema.index({ classId: 1 }, { rollNo: 1 });
+studentSchema.index({ studentId: 1 }, { unique: true });
+
 export const Student = mongoose.model("Student", studentSchema);

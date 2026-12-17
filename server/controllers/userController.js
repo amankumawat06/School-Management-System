@@ -2,14 +2,16 @@ import { User } from "../models/userModel.js";
 import { Teacher } from "../models/teacherModel.js";
 import { Student } from "../models/studentModel.js";
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
+import config from "../config/config.js";
 
 export const createUser = async (req, res) => {
   try {
     const { name, phone, email, password, role } = req.body;
 
     if (!name || !phone || !email || !password || !role) {
-      return res.status(400).message({
+      return res.status(400).json({
         message: "Required fields can not be empty!",
       });
     }
@@ -26,8 +28,6 @@ export const createUser = async (req, res) => {
       });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
-
     const userExists = await User.findOne({ $or: [{ phone }, { email }] });
 
     if (userExists) {
@@ -35,6 +35,8 @@ export const createUser = async (req, res) => {
         message: "User alreday exists with this number or email!",
       });
     }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
 
     const newUser = new User({
       name,
@@ -47,11 +49,122 @@ export const createUser = async (req, res) => {
 
     return res.status(201).json({
       message: "New user created",
-      user: newUser,
+      user: {
+        name: newUser.name,
+        phone: newUser.phone,
+        email: newUser.email,
+        role: newUser.role,
+      },
     });
   } catch (err) {
     return res.status(500).json({
       message: "Failed to create user!",
+      error: err.message,
+    });
+  }
+};
+
+export const loginUser = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({
+        message: "Email and Password is required!",
+      });
+    }
+
+    const user = await User.findOne({ email }).select("+password");
+
+    if (!user) {
+      return res.status(401).json({
+        message: "Invalid!, Please double check you Email or password!",
+      });
+    }
+
+    const isPasswordCorrect = await bcrypt.compare(password, user.password);
+
+    if (!isPasswordCorrect) {
+      return res.status(401).json({
+        message: "Invalid!, Please double check you Email or password!",
+      });
+    }
+
+    if (!user.isActive) {
+      return res.status(403).json({
+        message: "Your account is inactive! you can't login!",
+      });
+    }
+
+    const authToken = jwt.sign(
+      {
+        id: user._id,
+        role: user.role,
+      },
+      config.jwtSecret,
+      {
+        expiresIn: "7d",
+      },
+    );
+
+    res.cookie("auth_token", authToken, {
+      httpOnly: true,
+      secure: config.nodeEnv === "production",
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    return res.status(200).json({
+      message: "Login Successful",
+      userDetails: {
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        isActive: user.isActive,
+      },
+    });
+  } catch (err) {
+    console.log(err);
+    return res.status(500).json({
+      message: "Failed to login!",
+      error: err.message,
+    });
+  }
+};
+
+export const logoutUser = async (req, res) => {
+  try {
+    res.clearCookie("auth_token", {
+      httpOnly: true,
+      secure: config.nodeEnv === "production",
+      sameSite: "lax",
+    });
+
+    return res.status(200).json({
+      message: "Logout successful",
+    });
+  } catch (err) {
+    return res.status(500).json({
+      message: "Failed to logout!",
+      error: err.message,
+    });
+  }
+};
+
+export const getMe = async (req, res) => {
+  try {
+    const userId = req.user?.id;
+
+    const user = await User.findById({ _id: userId });
+
+    return res.status(200).json({
+      message: "Details reterived",
+      user,
+    });
+  } catch (err) {
+    return res.status(500).json({
+      message: "Failed to get user details!",
       error: err.message,
     });
   }
@@ -201,6 +314,18 @@ export const deleteAllUsers = async (req, res) => {
         message: "Users not found",
         users: [],
       });
+    }
+
+    const teacher = await Teacher.find({});
+
+    if (teacher) {
+      await Teacher.deleteMany({});
+    }
+
+    const student = await Student.find({});
+
+    if (student) {
+      await Student.deleteMany({});
     }
 
     return res.status(200).json({

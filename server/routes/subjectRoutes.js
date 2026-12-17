@@ -9,6 +9,10 @@ import {
   deleteAllSubjects,
 } from "../controllers/subjectController.js";
 
+import { verifyToken } from "../middlewares/verifyToken.js";
+import { isAdmin } from "../middlewares/verifyRole.js";
+
+router.use(verifyToken, isAdmin);
 router.post("/create", createSubject);
 router.get("/:subjectId/info", getSubjectById);
 router.get("/all", getAllSubjects);

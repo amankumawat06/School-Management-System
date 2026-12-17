@@ -1,7 +1,9 @@
 import express from "express";
 const app = express();
+import cookieParser from "cookie-parser";
 
 app.use(express.json());
+app.use(cookieParser());
 
 import userRoutes from "../routes/userRoutes.js";
 import studentRoutes from "../routes/studentRoutes.js";

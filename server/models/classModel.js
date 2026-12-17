@@ -5,13 +5,12 @@ const classSchema = new mongoose.Schema(
     className: {
       type: String,
       required: true,
-      unique: true,
     },
     section: {
       type: String,
       trim: true,
       uppercase: true,
-      reuqired: true,
+      required: true,
     },
     academicYear: {
       type: String,
